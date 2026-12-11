@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { Dumbbell, Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
+import { Dumbbell, Mail, Lock, User, Eye, EyeOff, Briefcase } from 'lucide-react';
 import coupleImg from '../assets/couplefitness.jpg';
+import { apiRequest } from '../services/api';
 
-export function RegisterPage({ onRegisterSuccess }) {
+export function RegisterPage({ onAuthSuccess }) {
+  const [isLogin, setIsLogin] = useState(false);
   const [formData, setFormData] = useState({
     nombre: '',
     correo: '',
     password: '',
     confirmPassword: '',
+    tipo_usuario: 'usuario',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -18,25 +21,58 @@ export function RegisterPage({ onRegisterSuccess }) {
     setError('');
   };
 
-  const handleSubmit = (e) => {
+  const toggleMode = () => {
+    setIsLogin(!isLogin);
+    setError('');
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    if (!formData.nombre.trim()) return setError('El nombre es obligatorio');
-    if (!formData.correo.includes('@')) return setError('Correo electrónico no válido');
-    if (formData.password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres');
-    if (formData.password !== formData.confirmPassword) return setError('Las contraseñas no coinciden');
+    if (!isLogin && !formData.nombre.trim()) {
+      return setError('El nombre es obligatorio');
+    }
+    if (!formData.correo.includes('@')) {
+      return setError('Correo electrónico no válido');
+    }
+    if (formData.password.length < 8) {
+      return setError('La contraseña debe tener al menos 8 caracteres');
+    }
+    if (!isLogin && formData.password !== formData.confirmPassword) {
+      return setError('Las contraseñas no coinciden');
+    }
 
     setLoading(true);
-    setTimeout(() => {
+    try {
+      const endpoint = isLogin ? '/auth/login' : '/auth/register';
+      const payload = isLogin
+        ? {
+            correo: formData.correo.trim(),
+            password: formData.password,
+          }
+        : {
+            nombre: formData.nombre.trim(),
+            correo: formData.correo.trim(),
+            password: formData.password,
+            tipo_usuario: formData.tipo_usuario,
+          };
+
+      const data = await apiRequest(endpoint, {
+        method: 'POST',
+        body: payload,
+      });
+
+      onAuthSuccess({ user: data.user, token: data.token });
+    } catch (err) {
+      setError(err.message || 'No se pudo completar la operación');
+    } finally {
       setLoading(false);
-      onRegisterSuccess(formData.nombre);
-    }, 900);
+    }
   };
 
   return (
     <div className="min-h-screen flex">
-      {/* Lado izquierdo - Imagen */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
         <img
           src={coupleImg}
@@ -44,7 +80,7 @@ export function RegisterPage({ onRegisterSuccess }) {
           className="absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-emerald-900/80 via-teal-900/70 to-slate-900/80"></div>
-        
+
         <div className="relative z-10 flex flex-col justify-between p-12 text-white">
           <div className="flex items-center space-x-3">
             <div className="bg-white/20 backdrop-blur-md p-2.5 rounded-xl">
@@ -63,12 +99,11 @@ export function RegisterPage({ onRegisterSuccess }) {
           </div>
 
           <p className="text-sm text-emerald-200/80">
-            Proyecto Integrador UTP • 2026
+            FitBalance • Salud y entrenamiento integral
           </p>
         </div>
       </div>
 
-      {/* Lado derecho - Formulario */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 bg-slate-50">
         <div className="w-full max-w-md">
           <div className="lg:hidden text-center mb-8">
@@ -79,31 +114,55 @@ export function RegisterPage({ onRegisterSuccess }) {
           </div>
 
           <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100 p-8">
-            <h2 className="text-2xl font-black text-slate-900 mb-1">Crear cuenta</h2>
+            <h2 className="text-2xl font-black text-slate-900 mb-1">
+              {isLogin ? 'Iniciar sesión' : 'Crear cuenta'}
+            </h2>
             <p className="text-sm text-slate-500 mb-8">
-              Únete y comienza tu camino hacia una mejor versión
+              {isLogin
+                ? 'Ingresa tus credenciales para continuar'
+                : 'Únete y comienza tu camino hacia una mejor versión'}
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Nombre */}
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wide">
-                  Nombre completo
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="text"
-                    name="nombre"
-                    value={formData.nombre}
-                    onChange={handleChange}
-                    placeholder="Ej: Andy Villegas"
-                    className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all bg-slate-50 focus:bg-white"
-                  />
-                </div>
-              </div>
+              {!isLogin && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wide">
+                      Nombre completo
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <input
+                        type="text"
+                        name="nombre"
+                        value={formData.nombre}
+                        onChange={handleChange}
+                        placeholder="Ej: Andy Villegas"
+                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+                  </div>
 
-              {/* Correo */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wide">
+                      Tipo de cuenta
+                    </label>
+                    <div className="relative">
+                      <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <select
+                        name="tipo_usuario"
+                        value={formData.tipo_usuario}
+                        onChange={handleChange}
+                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all bg-slate-50 focus:bg-white"
+                      >
+                        <option value="usuario">Cliente / Deportista</option>
+                        <option value="profesional">Profesional (Entrenador / Nutricionista)</option>
+                      </select>
+                    </div>
+                  </div>
+                </>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wide">
                   Correo electrónico
@@ -121,7 +180,6 @@ export function RegisterPage({ onRegisterSuccess }) {
                 </div>
               </div>
 
-              {/* Contraseña */}
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wide">
                   Contraseña
@@ -146,23 +204,24 @@ export function RegisterPage({ onRegisterSuccess }) {
                 </div>
               </div>
 
-              {/* Confirmar */}
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wide">
-                  Confirmar contraseña
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    placeholder="Repite tu contraseña"
-                    className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all bg-slate-50 focus:bg-white"
-                  />
+              {!isLogin && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wide">
+                    Confirmar contraseña
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      name="confirmPassword"
+                      value={formData.confirmPassword}
+                      onChange={handleChange}
+                      placeholder="Repite tu contraseña"
+                      className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all bg-slate-50 focus:bg-white"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {error && (
                 <div className="bg-red-50 text-red-600 text-xs font-medium px-4 py-3 rounded-xl border border-red-100">
@@ -175,17 +234,24 @@ export function RegisterPage({ onRegisterSuccess }) {
                 disabled={loading}
                 className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl transition-all shadow-lg shadow-emerald-600/25 hover:shadow-emerald-600/40 hover:scale-[1.01] active:scale-[0.99] mt-2"
               >
-                {loading ? 'Creando cuenta...' : 'Crear mi cuenta'}
+                {loading
+                  ? isLogin
+                    ? 'Ingresando...'
+                    : 'Creando cuenta...'
+                  : isLogin
+                  ? 'Iniciar sesión'
+                  : 'Crear mi cuenta'}
               </button>
             </form>
 
             <p className="text-center text-sm text-slate-500 mt-8">
-              ¿Ya tienes cuenta?{' '}
+              {isLogin ? '¿Aún no tienes cuenta? ' : '¿Ya tienes cuenta? '}
               <button
-                onClick={() => onRegisterSuccess('Aarón')}
+                type="button"
+                onClick={toggleMode}
                 className="text-emerald-600 font-bold hover:underline"
               >
-                Iniciar sesión
+                {isLogin ? 'Crear cuenta' : 'Iniciar sesión'}
               </button>
             </p>
           </div>

@@ -2,20 +2,32 @@ import React, { useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { RegisterPage } from './pages/RegisterPage';
 import { ClientDashboard } from './pages/ClientDashboard';
+import { ProfessionalDashboard } from './pages/ProfessionalDashboard';
 import { BookingConfirmation } from './pages/BookingConfirmation';
 import { ProgressPage } from './pages/ProgressPage';
-import { DatabaseInspector } from './pages/DatabaseInspector';
+import { setAuthToken } from './services/api';
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState('register'); // 'register' | 'app'
-  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'booking' | 'progress' | 'inspector'
-  const [userName, setUserName] = useState('Aarón');
+  const [currentUser, setCurrentUser] = useState(null);
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedPro, setSelectedPro] = useState(null);
 
-  const handleRegisterSuccess = (name) => {
-    setUserName(name || 'Aarón');
-    setCurrentScreen('app');
+  const handleAuthSuccess = ({ user, token }) => {
+    setAuthToken(token);
+    setCurrentUser(user);
+    setSelectedPro(null);
     setActiveTab('dashboard');
+  };
+
+  const handleLogout = () => {
+    setAuthToken(null);
+    setCurrentUser(null);
+    setSelectedPro(null);
+    setActiveTab('dashboard');
+  };
+
+  const handleUserPhotoChange = (nextFoto) => {
+    setCurrentUser((prev) => (prev ? { ...prev, foto: nextFoto } : prev));
   };
 
   const handleSelectProfessional = (pro) => {
@@ -23,55 +35,68 @@ export default function App() {
     setActiveTab('booking');
   };
 
-  // Pantalla de Registro
-  if (currentScreen === 'register') {
-    return <RegisterPage onRegisterSuccess={handleRegisterSuccess} />;
+  const handleGoToHistory = () => {
+    setSelectedPro(null);
+    setActiveTab('booking');
+  };
+
+  const handleBackToHome = () => {
+    setSelectedPro(null);
+    setActiveTab('dashboard');
+  };
+
+  if (!currentUser) {
+    return <RegisterPage onAuthSuccess={handleAuthSuccess} />;
   }
 
-  // Aplicación principal
+  const isCoach = currentUser.tipo_usuario === 'profesional';
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
-      {/* Navbar superior */}
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={(tab) => {
+          if (tab === 'booking') setSelectedPro(null);
+          setActiveTab(tab);
+        }}
+        user={currentUser}
+        onLogout={handleLogout}
+      />
 
-      {/* Contenido principal */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {activeTab === 'dashboard' && (
-          <ClientDashboard
-            userName={userName}
-            onSelectProfessional={handleSelectProfessional}
-            onGoToProgress={() => setActiveTab('progress')}
-            onGoToBooking={() => setActiveTab('booking')}
+      <main
+        key={activeTab}
+        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-up"
+      >
+        {isCoach ? (
+          <ProfessionalDashboard
+            userName={currentUser.nombre}
+            userPhoto={currentUser.foto}
+            onUserPhotoChange={handleUserPhotoChange}
           />
+        ) : (
+          <>
+            {activeTab === 'dashboard' && (
+              <ClientDashboard
+                userName={currentUser.nombre}
+                userPhoto={currentUser.foto}
+                onUserPhotoChange={handleUserPhotoChange}
+                onSelectProfessional={handleSelectProfessional}
+                onGoToProgress={() => setActiveTab('progress')}
+                onGoToBooking={handleGoToHistory}
+              />
+            )}
+
+            {activeTab === 'booking' && (
+              <BookingConfirmation
+                professional={selectedPro}
+                onBackToHome={handleBackToHome}
+              />
+            )}
+
+            {activeTab === 'progress' && <ProgressPage />}
+          </>
         )}
-
-        {activeTab === 'booking' && (
-          <BookingConfirmation
-            professional={selectedPro}
-            onBackToHome={() => setActiveTab('dashboard')}
-          />
-        )}
-
-        {activeTab === 'progress' && <ProgressPage />}
-
-        {activeTab === 'inspector' && <DatabaseInspector />}
       </main>
-
-      {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 py-6 mt-12">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-3 text-sm text-slate-500">
-          <div>
-            FitBalance - Proyecto Integrador UTP (ATF2/3) • Desarrollado por Andy Villegas & Aaron Aponte
-          </div>
-
-          <button
-            onClick={() => setActiveTab('inspector')}
-            className="text-xs text-slate-400 hover:text-emerald-600 underline underline-offset-2 transition-colors"
-          >
-            Ver esquema de Base de Datos (Docente)
-          </button>
-        </div>
-      </footer>
     </div>
   );
 }
