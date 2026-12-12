@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://fitbalance-2zq8.onrender.com/api';
 
 let authToken = null;
 
